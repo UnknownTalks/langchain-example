@@ -1,0 +1,55 @@
+{
+  "name": "langchain-example",
+  "version": "1.0.0",
+  "private": true,
+  "description": "15 уроков LangChain на TypeScript с GigaChat, MCP и pgvector",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "setup": "npm ci && npm start",
+    "start": "node --import tsx web/server.ts",
+    "lesson": "node --import tsx cli.ts",
+    "eval": "npm run lesson -- 15",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "check": "npm run typecheck && npm test",
+    "test:live": "node --import tsx tests/live.ts",
+    "test:entries": "node --import tsx tests/entries.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-pgvector": "0.2.0",
+    "@fontsource-variable/golos-text": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@langchain/core": "1.5.6",
+    "@langchain/mcp-adapters": "2.0.3",
+    "@langchain/openai": "1.9.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "esbuild": "0.28.2",
+    "gigachat": "0.0.20",
+    "highlight.js": "11.13.0",
+    "langchain": "1.6.13",
+    "langchain-gigachat": "0.0.18",
+    "lucide-react": "1.95.0",
+    "marked": "18.4.4",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsx": "4.23.16",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "langchain-gigachat": {
+      "zod": "$zod"
+    }
+  }
+}
