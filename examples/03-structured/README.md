@@ -10,22 +10,22 @@
 const question = "Нужен домик на 3 ночи для 2 гостей.";
 const model = connectModel(); // GigaChat или локальное демо
 
-// Готовим form — правила проверки жилья, ночей и гостей.
+// Готовим форму с допустимыми значениями.
 const form = z.object({
   place: z.enum(["домик", "палатка"]),
   nights: z.number().int().min(1).max(30),
   guests: z.number().int().min(1).max(12),
-});
+}).strict();
 
 // Модель извлекает значения из текста.
-const reply = await model.invoke([
-  new SystemMessage("Верни JSON с полями place (домик или палатка), nights и guests (числа)."),
-  new HumanMessage(question),
-]);
+const reply = await model.chat({ messages: [
+  { role: "system", content: "Извлеки параметры проживания. Верни только JSON с полями place (домик или палатка), nights и guests (числа)." },
+  { role: "user", content: question },
+] });
 
 // Превращаем текст в объект и проверяем поля.
-const data = await new JsonOutputParser().parse(reply.text);
-const result = form.safeParse(data);
+const text = reply.choices[0].message.content ?? "";
+const result = form.safeParse(JSON.parse(text));
 console.log(result.success ? result.data : "Проверьте заявку");
 ```
 
@@ -77,8 +77,8 @@ npm run lesson -- 3 "Нужен домик на 3 ночи для 2 гостей
 
 Чтобы программа могла работать с ответом, договоримся о полях. В этом примере модель извлекает тип жилья, число ночей и гостей.
 
-1. В `SystemMessage` перечисляем поля. Пропущенные значения просим обозначить как `null`.
-2. В `JsonOutputParser` разбираем текст. Успешный разбор ещё не гарантирует, что значения подходят.
+1. В сообщении с ролью `system` перечисляем поля. Пропущенные значения просим обозначить как `null`.
+2. В `JSON.parse` разбираем текст. Успешный разбор ещё не гарантирует, что значения подходят.
 3. В `stay.safeParse` проверяем типы, диапазоны и отсутствие лишних полей. После проверки TypeScript знает тип `Stay`.
 
 **На звонке** сравните ответ с сырым текстом в «Траектории». Выберите вариант с 35 ночами. В коде установлен предел в 30. Если модель вернула 35, дальнейшая обработка остановится.
@@ -90,8 +90,8 @@ npm run lesson -- 3 "Нужен домик на 3 ночи для 2 гостей
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 zod@4.6.7
+npm install gigachat@0.0.21 zod@4.6.7
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `03-structured.ts`. Если оставили это имя, выполните `node 03-structured.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `03-structured.ts`. Если оставили это имя, выполните `node 03-structured.ts`.

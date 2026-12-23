@@ -26,11 +26,11 @@ for (const note of notes) {
 console.log("Передаём модели", context);
 
 // Вопрос отправляем при любом лимите.
-const answer = await model.invoke([
-  new SystemMessage("Ответь по памяткам или скажи «Нет данных».\nПамятки:\n" + context),
-  new HumanMessage(question),
-]);
-console.log(answer.text);
+const answer = await model.chat({ messages: [
+  { role: "system", content: "Ответь по памяткам или скажи «Нет данных».\nПамятки:\n" + context },
+  { role: "user", content: question },
+] });
+console.log(answer.choices[0].message.content);
 ```
 
 При лимите 150 символов расписание помещается. При нуле поиск по-прежнему находит автобус, но модель получает пустую подсказку. В полном примере за памятками в очередь добавляется история.
@@ -97,8 +97,8 @@ npm run lesson -- 11
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0
+npm install gigachat@0.0.21 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `11-context.ts`. Если оставили это имя, выполните `node 11-context.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `11-context.ts`. Если оставили это имя, выполните `node 11-context.ts`.

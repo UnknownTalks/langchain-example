@@ -27,7 +27,7 @@ test("от сообщения до harness и evals на встроенном pg
   const run = (step: number) => app.run(step, lessons[step - 1].questions[0]);
 
   const first = await run(1);
-  assert.match(first.answer, /LangChain/);
+  assert.match(first.answer, /GigaChain/);
   assert.equal(first.metrics.tokens, null);
   const chain = await run(2);
   assert.match(chain.steps[0].input, /3 коротких совета/);

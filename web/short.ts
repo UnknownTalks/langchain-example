@@ -10,15 +10,11 @@ export function withInputs(code: string, values: Record<string, string | number>
 // и подключение GigaChat. Уроки с MCP сохраняют также ветку запуска сервера.
 // Обычный блок запуска заменяем учебным примером из README.
 export function shortProgram(source: string, code: string) {
-  // Полная версия той же операции не нужна в скачанном примере.
-  source = source.replace(/\/\/ #region Подробный пример[\s\S]*?\/\/ #endregion\n\n/, "");
   const main = "if (import.meta.main) {";
   const start = source.indexOf(main);
   const imports = source.indexOf("import ");
   const launcher = source.lastIndexOf("\nif (import.meta.main", start);
-  const model = source.indexOf("  // Для GigaChat", start);
-  const end = source.indexOf("\n\n", model);
-  if (imports < 0 || launcher < imports || start < 0 || model < 0 || end < 0) {
+  if (imports < 0 || launcher < imports || start < 0) {
     throw new Error("Проверьте блоки запуска, входных данных и настройки модели");
   }
   const install = source.match(/^\/\/ npm install .+$/m)?.[0];
@@ -31,11 +27,6 @@ export function shortProgram(source: string, code: string) {
     "",
     "async function example() {",
     indent(code),
-    "",
-    "  function connectModel() {",
-    indent(source.slice(model, end)),
-    "    return model;",
-    "  }",
     "}",
     "",
     "// Подготовка модели и вспомогательных функций.",

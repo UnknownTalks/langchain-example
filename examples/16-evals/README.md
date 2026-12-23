@@ -101,8 +101,8 @@ CLI сохраняет полный отчёт в `reports/`. В браузер�
 Сохраните файл как `index.ts` в пустой папке с Node.js 22.18+. Установите пакеты и запустите пример.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 zod@4.6.7 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0 @langchain/mcp-adapters@2.0.3 @modelcontextprotocol/server@2.6.0
+npm install gigachat@0.0.21 zod@4.6.7 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0 @modelcontextprotocol/client@2.6.0 @modelcontextprotocol/server@2.6.0
 node index.ts
 ```
 
-Без ключа работает локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в файле `.env` в папке запуска. Если скачали файл через «Весь файл» и сохранили исходное имя, выполните `node 16-evals.ts`.
+Без ключа работает локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. Если скачали файл через «Весь файл» и сохранили исходное имя, выполните `node 16-evals.ts`.

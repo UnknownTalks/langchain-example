@@ -10,37 +10,38 @@
 const question = "Ночь стоит 2400 ₽. Сколько стоят 3 ночи?";
 const model = connectModel(); // GigaChat или локальное демо
 
-// Готовим options — имя калькулятора и поля price, nights.
-const options = {
+// Готовим описание калькулятора для модели.
+const calculator = {
   name: "calculate_cost",
-  description: "Цена за ночь в рублях × число ночей",
-  schema: z.object({ price: z.number(), nights: z.number() }),
+  description: "Умножить цену за ночь на число ночей.",
+  parameters: {
+    type: "object", required: ["price", "nights"],
+    properties: { price: { type: "integer" }, nights: { type: "integer" } },
+  },
 };
 
-// Задаём формулу. Сами числа придут от модели.
-const calculator = tool(({ price, nights }) => {
-  return { total: price * nights };
-}, options);
+// Модель получает описание функции и вопрос.
+const reply = await model.chat({
+  messages: [
+    { role: "system", content: "Для расчёта вызови calculate_cost. Если данных мало, уточни их." },
+    { role: "user", content: question },
+  ],
+  functions: [calculator],
+});
 
-// Показываем модели, какую функцию она может запросить.
-const planner = model.bindTools([calculator]);
-const reply = await planner.invoke([
-  new SystemMessage("Вызови calculate_cost. Если цены нет, спроси её."),
-  new HumanMessage(question),
-]);
-const call = reply.tool_calls?.[0];
+const message = reply.choices[0].message;
+const call = message.function_call;
 
-// Если модель попросила расчёт, выполняем его в TypeScript.
-if (call) {
-  console.log(call.args);
-  const result = await calculator.invoke(call);
-  console.log(result.text);
+// Цена и срок пришли от модели. Проверяем их и считаем сами.
+if (call?.name === calculator.name) {
+  const { price, nights } = costArgs.parse(call.arguments);
+  console.log({ total: price * nights });
 } else {
-  console.log(reply.text);
+  console.log(message.content);
 }
 ```
 
-В tool_calls лежат просьбы модели вызвать инструменты. Берём первую. Если есть цена и число ночей, программа передаёт их калькулятору. Без цены модель задаёт уточняющий вопрос.
+Если хватает данных, в function_call появятся имя функции и аргументы. Схема costArgs проверяет числа перед умножением. Без цены модель может попросить уточнение.
 
 Для запуска этого кода нажмите «Скачать пример с настройками» на вкладке «Код». В файл `example.ts` войдут импорты, `connectModel` и вспомогательные функции. После установки пакетов выполните `node example.ts`.
 
@@ -62,11 +63,11 @@ if (call) {
 
 ## Реализация
 
-Через `bindTools` показываем модели описание калькулятора. Программа проверяет аргументы и умножает цену на число ночей.
+Через поле `functions` показываем модели описание калькулятора. Программа проверяет аргументы и умножает цену на число ночей.
 
 ### Как показать код
 
-В `calculateCost` найдите строку с умножением. Дальше в `callTool` сравните `planner.invoke` и `calculateCost.invoke`. Первый вызов получает решение модели, второй действительно считает сумму. Внизу файла оба шага запускаются одним вопросом.
+В `calculateCost` найдите строку с умножением. Дальше в `callTool` сравните `model.chat` и `calculator.run`. Первый вызов получает решение модели, второй действительно считает сумму. Внизу файла оба шага запускаются одним вопросом.
 
 ## Как проверить
 
@@ -86,9 +87,9 @@ node examples/04-tools/index.ts
 npm run lesson -- 4 "Ночь стоит 2400 ₽. Сколько стоят 3 ночи?"
 ```
 
-Функция `calculateCost` умножает цену на число ночей. Вызов `tool` добавляет к ней имя, описание и схему Zod. Схема проверяет числа перед вычислением. Адаптер GigaChat преобразует схему из `zod/v3` в описание функции для API.
+В `calculateCost` хранятся имя, описание, схема аргументов и метод `run`. Описание для SDK получаем через `z.toJSONSchema`, а перед умножением проверяем оба числа через `costArgs.parse`.
 
-В `index.ts` метод `bindTools` сообщает модели о доступной функции. Модель возвращает запрос на вызов в `tool_calls`. Код сверяет имя и вызывает функцию. Последний результат здесь — JSON `{"total":7200}`.
+В `index.ts` поле `functions` сообщает модели о доступной функции. Модель возвращает запрос на вызов в `function_call`. Код сверяет имя и вызывает функцию. Последний результат здесь — JSON `{"total":7200}`.
 
 **На звонке** покажите аргументы в траектории и замените 3 на 31. Ограничение в схеме не даст выполнить такую операцию. Если модель сразу попросит уточнение, вызова не будет.
 
@@ -97,8 +98,8 @@ npm run lesson -- 4 "Ночь стоит 2400 ₽. Сколько стоят 3 �
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 zod@4.6.7 @langchain/core@1.5.6
+npm install gigachat@0.0.21 zod@4.6.7
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `04-tools.ts`. Если оставили это имя, выполните `node 04-tools.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `04-tools.ts`. Если оставили это имя, выполните `node 04-tools.ts`.

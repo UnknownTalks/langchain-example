@@ -244,7 +244,7 @@ function App({ course }: { course: Course }) {
   return <>
     <header className="top">
       <button className="mobile icon" title="Открыть шаги" onClick={() => toggle(!menu)}>{menu ? <X /> : <Menu />}</button>
-      <a className="brand" href="#1"><i><Layers /></i>LangChain<span>Lab</span></a>
+      <a className="brand" href="#1"><i><Layers /></i>GigaChain<span>Lab</span></a>
       <div className="actions">
         <button aria-label="База знаний" onClick={() => open("База знаний")}><Database /><span>База знаний</span></button>
         <button className="mode" onClick={() => open("Режим работы")}>

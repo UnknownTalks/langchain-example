@@ -12,7 +12,7 @@ import { standaloneLessons } from "../scripts/sync-lessons.ts";
 
 const question = (n: number, i = 0) => lessons[n - 1].questions[i];
 
-test("автономные уроки 15 и 16 используют те же компоненты и тот же harness", async () => {
+test("автономные уроки используют общий SDK, а уроки 15 и 16 — один harness", async () => {
   for (const [file, text] of standaloneLessons()) {
     assert.ok(await readFile(file, "utf8") === text, file + " · выполните npm run sync");
   }
@@ -57,7 +57,7 @@ test("каждый короткий пример показывает вход, 
     assert.match(basics.code, /await [\s\S]+console\.log\(/, folder);
     assert.doesNotMatch(basics.code, /process\.env|import |retryRateLimit|new DemoModel|\bconfig\b/, folder);
     const file = shortProgram(source, basics.code);
-    assert.ok(file.includes("new ChatOpenAI") && file.includes("node example.ts"), folder);
+    assert.ok(file.includes("new GigaChat") && file.includes("node example.ts"), folder);
     assert.doesNotMatch(file, /#region Подробный пример/, folder);
   }
 });
@@ -135,7 +135,7 @@ test("MCP по stdio поддерживает проверку, создание
   t.after(() => client.close());
   const tools = await client.listTools();
   async function call(name: string, input: object) {
-    return JSON.parse(await tools.find(tool => tool.name === name)!.invoke(input));
+    return JSON.parse(await tools.find(tool => tool.name === name)!.run(input as Record<string, unknown>));
   }
   const trip = { place: "домик", guests: 2, nights: 3 };
   assert.equal((await call("check_availability", trip)).total, 9600);

@@ -59,7 +59,7 @@ export function samples(number: number, question: string, count: number, steps: 
     case 2: return [
       JSON.stringify(run?.variables ?? { topic: question, count }, null, 2),
       undefined, first?.input,
-      first?.output && !first.failed ? "AIMessage.text → " + first.output : undefined,
+      first?.output && !first.failed ? "choices[0].message.content → " + first.output : undefined,
       run?.answer && "string → " + run.answer,
     ];
     case 3: return [question, first?.output, answer, undefined];

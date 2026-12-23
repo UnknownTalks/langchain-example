@@ -10,32 +10,38 @@
 const question = "Нужен домик на 3 ночи для 2 гостей. Есть места? Что с погодой завтра?";
 const model = connectModel(); // GigaChat или локальное демо
 
-// Получаем инструменты от сервера лагеря.
-const client = connectCamp();
-const tools = await client.listTools();
+// Готовим список инструментов MCP.
+const camp = connectCamp();
+const tools = await camp.listTools();
 
-// Готовим функцию ask — один агент с одним инструментом.
+// Готовим специалиста. Каждый раз создаём отдельный диалог.
 async function ask(role: string, name: string) {
-  const agent = createAgent({
-    model, tools: tools.filter(tool => tool.name === name),
-    systemPrompt: "Твоя задача — " + role + ". Сообщи только результат " + name + " со всеми числами.",
-  });
-  const messages = [new HumanMessage(question)];
-  const result = await agent.invoke({ messages });
-  return result.messages.at(-1)?.text;
+  const action = tools.find(tool => tool.name === name)!;
+  const messages: Message[] = [
+    { role: "system", content: `Твоя задача — ${role}. Вызови ${name} и сохрани числа из результата.` },
+    { role: "user", content: question },
+  ];
+  const first = await model.chat({ messages, functions: [action] });
+  const plan = first.choices[0].message;
+  const call = plan.function_call;
+  if (call?.name !== name) return plan.content;
+  const content = await action.run(call.arguments ?? {});
+  messages.push(plan, { role: "function", name, content });
+  const report = await model.chat({ messages, functions: [action] });
+  return report.choices[0].message.content;
 }
 
 // Получаем два независимых отчёта.
 const stay = await ask("Размещение", "check_availability");
 const weather = await ask("Погода", "get_weather");
-await client.close();
+await camp.close();
 
 // Координатор видит вопрос и оба отчёта.
-const answer = await model.invoke([
-  new SystemMessage("Объедини отчёты специалистов в один ответ."),
-  new HumanMessage([question, stay, weather].join("\n")),
-]);
-console.log(answer.text);
+const answer = await model.chat({ messages: [
+  { role: "system", content: "Объедини отчёты специалистов в один ответ." },
+  { role: "user", content: [question, stay, weather].join("\n") },
+] });
+console.log(answer.choices[0].message.content);
 ```
 
 Гость получает один ответ про свободные места, цену и прогноз. В «Графе» откройте ветку погоды. У этого агента есть функция прогноза, а проверять наличие домика он не может.
@@ -96,8 +102,8 @@ npm run lesson -- 14
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 @langchain/mcp-adapters@2.0.3 @modelcontextprotocol/server@2.6.0 zod@4.6.7
+npm install gigachat@0.0.21 zod@4.6.7 @modelcontextprotocol/client@2.6.0 @modelcontextprotocol/server@2.6.0
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `14-subagents.ts`. Если оставили это имя, выполните `node 14-subagents.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `14-subagents.ts`. Если оставили это имя, выполните `node 14-subagents.ts`.

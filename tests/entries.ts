@@ -11,7 +11,7 @@ import { shortProgram, withInputs } from "../web/short.ts";
 const execute = promisify(execFile);
 const env = { ...process.env, CLOUDRU_API_KEY: "", GIGACHAT_CREDENTIALS: "", DATABASE_URL: "" };
 const expected = [
-  /LangChain/, /3\. Возьмите запасные носки/, /nights: 3/, /7200/, /Ответ.*7200/,
+  /GigaChain/, /3\. Возьмите запасные носки/, /nights: 3/, /7200/, /Ответ.*7200/,
   /09:30/, /Вас зовут Мира/, /9600/, /100%/, /calculate_cost[\s\S]*9600/,
   /09:30/, /отклонили/, /12800/, /9600[\s\S]*дождь/, /calculate_cost[\s\S]*9600[\s\S]*check_availability[\s\S]*отклонили/, /passed: 10/,
 ];
@@ -21,7 +21,7 @@ shortExpected[14] = /9600[\s\S]*Подтвердите[\s\S]*отклонили/
 shortExpected[15] = /9600[\s\S]*Сумма верна true[\s\S]*Путь верен true[\s\S]*Источник найден true[\s\S]*Задача пройдена true/;
 
 // За пределами репозитория доступны только пакеты npm и один файл с произвольным именем.
-const cwd = await mkdtemp(join(tmpdir(), "langchain-lesson-"));
+const cwd = await mkdtemp(join(tmpdir(), "gigachain-lesson-"));
 try {
   await symlink(resolve("node_modules"), join(cwd, "node_modules"), "junction");
   async function check(args: string[], pattern: RegExp) {

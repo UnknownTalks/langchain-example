@@ -87,5 +87,6 @@ test("GigaChat: OAuth, эмбеддинги, вызов функции, прод
   assert.equal(run.sources[0].id, "transfer");
   assert.match(chats.at(-1)!.messages[0].content!, /\[transfer\]/);
   assert.deepEqual(batches.map(batch => batch.length), [6, 1]);
-  assert.deepEqual(scopes, ["GIGACHAT_API_PERS", "GIGACHAT_API_PERS"]);
+  // Чат и эмбеддинги используют одну сессию SDK.
+  assert.deepEqual(scopes, ["GIGACHAT_API_PERS"]);
 });

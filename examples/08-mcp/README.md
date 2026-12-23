@@ -10,24 +10,33 @@ MCP позволяет подключить функции другой прог
 const question = "Есть ли домик на 3 ночи для 2 гостей и сколько он стоит?";
 const model = connectModel(); // GigaChat или локальное демо
 
-// Узнаём у сервера, какие функции доступны через MCP.
-const client = connectCamp();
-const tools = await client.listTools();
-console.log(tools.map(tool => tool.name));
+// Готовим список разрешённых функций MCP.
+const camp = connectCamp();
+const catalog = await camp.listTools();
+const readOnly = catalog.filter(tool =>
+  ["check_availability", "get_weather"].includes(tool.name)
+);
+console.log("Доступны", readOnly.map(tool => tool.name));
 
-// Отбираем две функции. Создание брони сюда не входит.
-const allowed = ["check_availability", "get_weather"];
-const agent = createAgent({
-  model,
-  tools: tools.filter(tool => allowed.includes(tool.name)),
-  systemPrompt: "Проверь на сервере. Для жилья назови доступность и цену.",
-});
+// Спросим модель, какую функцию вызвать.
+const messages: Message[] = [
+  { role: "system", content: "Проверь места или погоду через инструмент." },
+  { role: "user", content: question },
+];
+const reply = await model.chat({ messages, functions: readOnly });
+const choice = reply.choices[0].message;
+const call = choice.function_call;
 
-// Агент вызывает нужную функцию через MCP.
-const messages = [new HumanMessage(question)];
-const result = await agent.invoke({ messages });
-console.log(result.messages.at(-1)?.text);
-await client.close();
+try {
+  const action = readOnly.find(tool => tool.name === call?.name);
+  if (!action || !call) return console.log(choice.content);
+  const content = await action.run(call.arguments ?? {});
+  messages.push(choice, { role: "function", name: call.name, content });
+  const result = await model.chat({ messages, functions: readOnly });
+  console.log(result.choices[0].message.content);
+} finally {
+  await camp.close();
+}
 ```
 
 Сервер предлагает четыре функции. Агент получает две. Для вопроса про домик он вызывает проверку мест и узнаёт общую цену 9 600 ₽. Посмотрите список разрешённых функций во вкладке «MCP».
@@ -82,15 +91,15 @@ Model Context Protocol (MCP) задаёт общий способ узнать �
 
 **На звонке** откройте «MCP». Сервер объявил четыре функции. Сравните доступные и вызванные. Выберите пример с пятью гостями или спросите про погоду.
 
-**Границы примера** Погода задана заранее. Доступность проверяется по вместимости одного домика или палатки, без календаря и учёта свободного фонда. Учебные брони хранятся в памяти процесса. Создание покажем в уроке 12. Для самостоятельного изучения пригодятся [адаптер LangChain](https://docs.langchain.com/oss/javascript/langchain/mcp) и [TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
+**Границы примера** Погода задана заранее. Доступность проверяется по вместимости одного домика или палатки, без календаря и учёта свободного фонда. Учебные брони хранятся в памяти процесса. Создание покажем в уроке 12. Для самостоятельного изучения пригодится [TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 
 ## Если скопировали только этот урок
 
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 @langchain/mcp-adapters@2.0.3 @modelcontextprotocol/server@2.6.0 zod@4.6.7
+npm install gigachat@0.0.21 zod@4.6.7 @modelcontextprotocol/client@2.6.0 @modelcontextprotocol/server@2.6.0
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `08-mcp.ts`. Если оставили это имя, выполните `node 08-mcp.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `08-mcp.ts`. Если оставили это имя, выполните `node 08-mcp.ts`.

@@ -27,7 +27,7 @@ async function example(lesson: number, pattern: RegExp, tools: string[] = [], in
 
 try {
   console.log(app.info.name, app.info.provider, app.info.embeddingModel);
-  await example(1, /langchain/i);
+  await example(1, /gigachain/i);
   await example(2, /[а-я]/i);
   await example(3, /"place": "домик"[\s\S]*"nights": 3[\s\S]*"guests": 2/);
   await example(4, /7200/, ["calculate_cost"]);

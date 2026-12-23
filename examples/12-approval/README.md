@@ -91,8 +91,8 @@ Human-in-the-loop добавляет точку, где продолжение �
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 zod@4.6.7 @langchain/mcp-adapters@2.0.3 @modelcontextprotocol/server@2.6.0
+npm install gigachat@0.0.21 zod@4.6.7 @modelcontextprotocol/client@2.6.0 @modelcontextprotocol/server@2.6.0
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `12-approval.ts`. Если оставили это имя, выполните `node 12-approval.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `12-approval.ts`. Если оставили это имя, выполните `node 12-approval.ts`.

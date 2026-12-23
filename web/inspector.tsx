@@ -63,10 +63,10 @@ function ShortCode({ basics, source, number, run, open, count }: {
     </header>
     <p>{basics.intro}</p>
     <pre>{basics.code.split("\n\n").map((block, i) => <ExampleBlock block={block} key={i} />)}</pre>
-    {number === 2 ? <p>При вызове invoke шаблон подставляет «Дай {count} коротких совета. Пронумеруй их.»
-      и вопрос из поля выше. Метод pipe передаёт эти сообщения модели.</p> :
+    {number === 2 ? <p>Функция makePrompt подставляет число советов ({count})
+      и тему из поля выше. Метод chat отправляет оба сообщения GigaChat.</p> :
     sum ? <p>Калькулятор получил цену и число ночей. <strong>{sum}</strong>.{" "}
-      {number === 5 ? "Модель увидела сумму и написала ответ гостю. Метод at(-1) берёт этот ответ из переписки."
+      {number === 5 ? "Модель увидела сумму и написала ответ гостю. Второй вызов chat возвращает текст ответа."
         : "Программа вернула результат расчёта. В следующем уроке модель объяснит его гостю."}
     </p> : <p>{basics.explanation}</p>}
     <a className="download-short" download="example.ts" href={"data:text/plain;charset=utf-8," + encodeURIComponent(file)}

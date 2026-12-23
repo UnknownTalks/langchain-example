@@ -1,7 +1,4 @@
-import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
-import type { Serialized } from "@langchain/core/load/serializable";
-import type { LLMResult } from "@langchain/core/outputs";
-import { AIMessage, ToolMessage, type BaseMessage } from "@langchain/core/messages";
+import type { Model, Tool } from "./sdk.ts";
 import type { Hit, Search } from "./lesson.ts";
 
 export type Step = {
@@ -36,36 +33,16 @@ function elapsed(start: number) {
 }
 
 // Один экземпляр на запрос. Запоминаем только публичные входы и выходы.
-export class Trace extends BaseCallbackHandler {
-  name = "workshop";
+export class Trace {
   steps: Step[] = [];
   sources: Hit[] = [];
   private start = performance.now();
-  private active = new Map<string, { step: Step; start: number }>();
-
   private modelName: string;
   private progress?: (steps: Step[]) => void;
 
   constructor(modelName: string, progress?: (steps: Step[]) => void) {
-    super({ _awaitHandler: true });
     this.modelName = modelName;
     this.progress = progress;
-  }
-
-  private begin(id: string, kind: Step["kind"], name: string, input: string, tags?: string[]) {
-    const lane = tags?.find(tag => ["Размещение", "Погода", "Координатор"].includes(tag));
-    const step: Step = { kind, name, input, lane, pending: true, output: "", ms: 0 };
-    this.steps.push(step);
-    this.active.set(id, { step, start: performance.now() });
-    this.progress?.(this.steps);
-  }
-
-  private end(id: string, output: string, tokens?: number, failed = false) {
-    const entry = this.active.get(id);
-    if (!entry) return;
-    Object.assign(entry.step, { ms: elapsed(entry.start), output, tokens, failed, pending: false });
-    this.active.delete(id);
-    this.progress?.(this.steps);
   }
 
   record(name: string, input: string, output: string, start?: number) {
@@ -73,49 +50,61 @@ export class Trace extends BaseCallbackHandler {
     this.progress?.(this.steps);
   }
 
-  handleChatModelStart(_: Serialized, [messages]: BaseMessage[][], id: string, _parent?: string, _extra?: unknown, tags?: string[]) {
-    const history = messages.map(message => {
-      if (message instanceof AIMessage && message.tool_calls?.length) {
-        return "ai → " + message.tool_calls.map(call => call.name + "(" + JSON.stringify(call.args) + ")").join(", ");
+  private begin(kind: Step["kind"], name: string, input: string, lane?: string) {
+    const start = performance.now();
+    const step: Step = { kind, name, input, lane, pending: true, output: "", ms: 0 };
+    this.steps.push(step);
+    this.progress?.(this.steps);
+    return (output: string, tokens?: number, failed = false) => {
+      Object.assign(step, { output, tokens, failed, ms: elapsed(start), pending: false });
+      this.progress?.(this.steps);
+    };
+  }
+
+  model(client: Model, lane?: string): Model {
+    return { chat: async request => {
+      const input = request.messages.map(m => {
+        if (m.function_call) return "assistant → " + JSON.stringify(m.function_call);
+        return (m.name ?? m.role) + ": " + m.content;
+      });
+      const end = this.begin("model", this.modelName, input.join("\n"), lane);
+      try {
+        const response = await client.chat(request);
+        const message = response.choices[0].message;
+        end(message.function_call ? JSON.stringify(message.function_call) : message.content ?? "",
+          response.usage?.total_tokens);
+        return response;
+      } catch (error) {
+        end("Ошибка модели", undefined, true);
+        throw error;
       }
-      const role = message instanceof ToolMessage ? message.name : message.type;
-      return `${role}: ${message.text}`;
-    });
-    this.begin(id, "model", this.modelName, history.join("\n"), tags);
+    }};
   }
 
-  handleLLMEnd(result: LLMResult, id: string) {
-    const generation = result.generations[0][0];
-    const message = "message" in generation ? generation.message : undefined;
-    if (message instanceof AIMessage) {
-      const calls = message.tool_calls?.map(c => ({ name: c.name, args: c.args }));
-      this.end(id, calls?.length ? JSON.stringify(calls) : message.text, message.usage_metadata?.total_tokens);
-    } else this.end(id, generation.text);
+  tool(action: Tool, lane?: string): Tool {
+    return { ...action, run: async args => {
+      const end = this.begin("tool", action.name, JSON.stringify(args), lane);
+      try {
+        const output = await action.run(args);
+        end(output);
+        return output;
+      } catch (error) {
+        end("Ошибка инструмента", undefined, true);
+        throw error;
+      }
+    }};
   }
-
-  handleToolStart(_: Serialized, input: string, id: string, _parent?: string,
-    _tags?: string[], _metadata?: unknown, name?: string) {
-    this.begin(id, "tool", name ?? "tool", input, _tags);
-  }
-
-  handleToolEnd(output: unknown, id: string) {
-    this.end(id, output instanceof ToolMessage ? output.text : String(output));
-  }
-
-  handleToolError(_: unknown, id: string) { this.end(id, "Ошибка инструмента", undefined, true); }
-  handleLLMError(_: unknown, id: string) { this.end(id, "Ошибка модели", undefined, true); }
 
   trackSearch(search: Search): Search {
     return async query => {
-      const id = crypto.randomUUID();
-      this.begin(id, "retrieval", "pgvector", query);
+      const end = this.begin("retrieval", "pgvector", query);
       try {
         const hits = await search(query);
         this.sources.push(...hits);
-        this.end(id, hits.map(doc => `[${doc.id}] ${doc.score.toFixed(3)} · ${doc.title}`).join("\n"));
+        end(hits.map(doc => `[${doc.id}] ${doc.score.toFixed(3)} · ${doc.title}`).join("\n"));
         return hits;
       } catch (error) {
-        this.end(id, "Ошибка поиска", undefined, true);
+        end("Ошибка поиска", undefined, true);
         throw error;
       }
     };

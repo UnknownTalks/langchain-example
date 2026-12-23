@@ -1,5 +1,5 @@
-import { InMemoryChatMessageHistory } from "@langchain/core/chat_history";
-import { ToolInputParsingException } from "@langchain/core/tools";
+import type { Message } from "gigachat/interfaces";
+import { ZodError } from "zod";
 import { messagesFor } from "../examples/01-model/index.ts";
 import { adviceChain } from "../examples/02-chain/index.ts";
 import { extract, type Stay, LessonError as InputError } from "../examples/03-structured/index.ts";
@@ -24,13 +24,12 @@ import { LessonError } from "./lesson.ts";
 function publicError(error: unknown, provider: string) {
   if (error instanceof LessonError || error instanceof InputError || error instanceof LoopError ||
       error instanceof ApprovalError || error instanceof PolicyError) return error.message;
-  if (error instanceof ToolInputParsingException) {
+  if (error instanceof ZodError) {
     return "Проверьте аргументы инструмента. Допустимо от 1 до 30 ночей и от 1 до 1 000 000 ₽ за ночь.";
   }
-  const { code, name, status, response } = (error ?? {}) as {
-    code?: string; name?: string; status?: number; response?: { status: number };
+  const { code, status, response } = (error ?? {}) as {
+    code?: string; status?: number; response?: { status: number };
   };
-  if (name === "GraphRecursionError") return "Агент превысил лимит шагов.";
   if (status === 402) return "Cloud.ru · HTTP 402. Недостаточно средств. Для локальных векторов задайте CLOUDRU_EMBEDDINGS=local.";
   if (status === 429) return "Cloud.ru · HTTP 429. Превышен лимит запросов. Повторите запуск позже.";
   if (status || response?.status) return `${provider} · HTTP ${status ?? response?.status}. Проверьте ключ и доступ к модели.`;
@@ -48,8 +47,8 @@ type Options = {
 };
 
 export function workshop(env = loadEnv()) {
-  const { name, live, provider, model, embeddings } = models(env);
-  const histories = new Map<string, InMemoryChatMessageHistory>();
+  const { name, live, provider, model: client, embeddings } = models(env);
+  const histories = new Map<string, Message[]>();
   const pending = approvals<{ question: string; stay: Stay; proposal: Run }>();
   const camp = connectCamp();
   let tools: ReturnType<typeof camp.listTools> | undefined;
@@ -65,7 +64,7 @@ export function workshop(env = loadEnv()) {
   }
 
   // В песочнице и в evals работает один агент. Каждый тест получает отдельную сессию.
-  const agent = createHarness(model, { name, search, errorMessage: error => publicError(error, provider) });
+  const agent = createHarness(client, { name, search, errorMessage: error => publicError(error, provider) });
 
   async function connect(trace: Trace, allowed: string[]) {
     const start = performance.now();
@@ -85,7 +84,7 @@ export function workshop(env = loadEnv()) {
     if (lesson === 15) return agent.ask(question, { ...options, session });
     const trace = new Trace(name, progress);
     // Большинству примеров нужны только модель и вопрос. Для веба добавляем запись вызовов.
-    const config = { callbacks: [trace] };
+    const model = trace.model(client);
     const find = trace.trackSearch(search);
     const finish = (answer: string) => {
       if (!answer.trim()) throw new LessonError("Модель вернула пустой ответ.");
@@ -95,46 +94,47 @@ export function workshop(env = loadEnv()) {
     try {
       switch (lesson) {
         case 1: {
-          const reply = await model.invoke(messagesFor(question), config);
-          return finish(reply.text);
+          const reply = await model.chat({ messages: messagesFor(question) });
+          return finish(reply.choices[0].message.content ?? "");
         }
         case 2: {
           const values = { topic: question, count: options.count ?? 3 };
-          const advice = await adviceChain(model).invoke(values, config);
+          const advice = await adviceChain(model, values.topic, values.count);
           return { ...finish(advice), variables: values };
         }
-        case 3: return finish(JSON.stringify(await extract(model, question, config), null, 2));
-        case 4: return finish(await callTool(model, question, config));
-        case 5: return finish(await askGuide(model, question, config));
-        case 6: return finish(await rag(model, question, find, config));
+        case 3: return finish(JSON.stringify(await extract(model, question), null, 2));
+        case 4: return finish(await callTool(model, question, trace));
+        case 5: return finish(await askGuide(model, question, trace));
+        case 6: return finish(await rag(model, question, find));
         case 7: {
-          const history = histories.get(session) ?? new InMemoryChatMessageHistory();
+          const history = histories.get(session) ?? [];
           histories.set(session, history);
-          const { answer, memory } = await chat(model, history, question, config);
+          const { answer, memory } = await chat(model, history, question);
           return { ...finish(answer), memory };
         }
         case 8:
         case 14: {
           const { catalog, available } = await connect(trace, readTools);
-          const agent = lesson === 8 ? mcp : delegate;
-          return { ...finish(await agent(model, question, available, config)), mcp: catalog };
+          const answer = lesson === 8 ? await mcp(model, question, available, trace)
+            : await delegate(client, question, available, trace);
+          return { ...finish(answer), mcp: catalog };
         }
         case 9: {
-          const { answer, catalog } = await useSkill(model, question, config);
+          const { answer, catalog } = await useSkill(model, question, trace);
           return { ...finish(answer), skills: catalog };
         }
-        case 10: return finish(await agentLoop(model, question, find, maxTurns, config));
+        case 10: return finish(await agentLoop(model, question, find, maxTurns, trace));
         case 11: {
-          const result = await context(model, question, find, budget, config);
+          const result = await context(model, question, find, budget);
           return { ...finish(result.answer), context: result.context };
         }
         case 12: {
-          const { answer, stay } = await propose(model, question, config);
+          const { answer, stay } = await propose(model, question);
           trace.record("Запрос подтверждения", JSON.stringify(stay), answer);
           const proposal = finish(answer);
           return { ...proposal, approval: pending.save(session, { question, stay, proposal }) };
         }
-        case 13: return finish(await guardrails(model, question, decision => trace.record("Правила", question, decision), config));
+        case 13: return finish(await guardrails(model, question, decision => trace.record("Правила", question, decision), trace));
         default: throw new LessonError("Укажите номер урока от 1 до 15.");
       }
     } catch (error) {
@@ -161,7 +161,7 @@ export function workshop(env = loadEnv()) {
       const answer = await decide(stay, approved, async args => {
         const { available, catalog: tools } = await connect(trace, ["create_booking"]);
         catalog = tools;
-        return available[0].invoke(args, { callbacks: [trace] });
+        return trace.tool(available[0]).run(args);
       });
       result = trace.finish(question, answer);
     } catch (error) {

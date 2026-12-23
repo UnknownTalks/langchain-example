@@ -4,28 +4,27 @@
 
 ## Как написать цикл агента самому?
 
-У модели есть два инструмента — поиск тарифа и калькулятор. Вместо готового агента напишем цикл. После каждого действия добавим результат в переписку и спросим модель снова.
+У модели есть два инструмента — поиск тарифа и калькулятор. После каждого действия добавим результат в переписку и спросим модель снова.
 
 ```ts
 const question = "Сколько стоит домик на 3 ночи?";
 const maxTurns = 4;
 const model = connectModel(); // GigaChat или локальное демо
 
-// Готовим planner — модель с поиском и калькулятором.
+// Готовим два инструмента и историю разговора.
 const store = await buildStore();
 const tools = campTools(store.search);
-const planner = model.bindTools(tools);
-const history: BaseMessage[] = [
-  new SystemMessage("Если цены нет, вызови search_guide. Сумму считай через calculate_cost."),
-  new HumanMessage(question),
+const messages: Message[] = [
+  { role: "system", content: "Если цены нет, вызови search_guide. Сумму считай через calculate_cost." },
+  { role: "user", content: question },
 ];
 
-// Если модель ответила текстом, работа закончена.
 for (let turn = 1; turn <= maxTurns; turn++) {
-  const reply = await planner.invoke(history);
-  const call = reply.tool_calls?.[0];
+  const reply = await model.chat({ messages, functions: tools });
+  const plan = reply.choices[0].message;
+  const call = plan.function_call;
   if (!call) {
-    console.log(reply.text);
+    console.log(plan.content);
     break;
   }
   if (turn === maxTurns) {
@@ -36,9 +35,9 @@ for (let turn = 1; turn <= maxTurns; turn++) {
   // Выполняем просьбу и сохраняем её вместе с результатом.
   const action = tools.find(t => t.name === call.name);
   if (!action) throw new Error("Неизвестный инструмент");
-  const result = await action.invoke(call);
-  console.log(call.name, result.text);
-  history.push(reply, result);
+  const content = await action.run(call.arguments ?? {});
+  console.log(call.name, content);
+  messages.push(plan, { role: "function", name: call.name, content });
 }
 await store.close();
 ```
@@ -61,7 +60,7 @@ await store.close();
 
 Гость спрашивает о цене трёх ночей, но не указывает тариф. Агенту нужно найти цену, посчитать итог и вовремя остановиться.
 
-Agent Loop — цикл «вызвать модель → выполнить действие → вернуть результат модели». В уроке 05 его запускал LangChain. Здесь сами выбираем, какие действия разрешить и сколько попыток дать. В уроке 15 этот цикл войдёт в harness вместе с памятью, навыками и правилами бронирования.
+Agent Loop — цикл «вызвать модель → выполнить действие → вернуть результат модели». В уроке 05 мы выполнили одно действие и сразу запросили ответ. Здесь сами выбираем, какие действия разрешить и сколько попыток дать. В уроке 15 этот цикл войдёт в harness вместе с памятью, навыками и правилами бронирования.
 
 ## Реализация
 
@@ -69,7 +68,7 @@ Agent Loop — цикл «вызвать модель → выполнить д�
 
 ### Как показать код
 
-Начните с двух возможных действий — поиска цены и расчёта. В `agentLoop` остановитесь на `planner.invoke`. Предложите угадать следующее действие, затем найдите `selected.invoke` и `messages.push`. В конце покажите, где задан лимит вызовов.
+Начните с двух возможных действий — поиска цены и расчёта. В `agentLoop` остановитесь на `model.chat`. Предложите угадать следующее действие, затем найдите `action.run` и `messages.push`. В конце покажите, где задан лимит вызовов.
 
 ## Как проверить
 
@@ -93,7 +92,7 @@ npm run lesson -- 10 "Сколько стоит домик на 3 ночи?"
 
 - Если модель вернула текст без вызовов, цикл завершён.
 - Если она запросила инструмент, проверяем имя по списку и аргументы по схеме.
-- Возвращаем ответ модели и результат инструмента в историю. Поле `tool_call_id` связывает результат с вызовом.
+- Возвращаем ответ модели и результат инструмента в историю. В ответе инструмента указываем роль `function` и имя вызванной функции. Сохраняем исходное сообщение модели со служебными полями.
 - Разрешаем один инструмент за итерацию и до четырёх обращений к модели. Последнее обращение оставляем для ответа.
 
 **На звонке** разверните три вызова модели между поиском тарифа и расчётом. В запросе с явной ценой поиск можно пропустить. На шаге 06 поиск выполнялся всегда.
@@ -105,8 +104,8 @@ npm run lesson -- 10 "Сколько стоит домик на 3 ночи?"
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 zod@4.6.7 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0
+npm install gigachat@0.0.21 zod@4.6.7 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `10-agent-loop.ts`. Если оставили это имя, выполните `node 10-agent-loop.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `10-agent-loop.ts`. Если оставили это имя, выполните `node 10-agent-loop.ts`.

@@ -74,7 +74,7 @@ function print(result: Run, skip = 0) {
     console.error(result.error);
     process.exitCode = 1;
   } else if (result.variables) {
-    console.log("\nStringOutputParser →", typeof result.answer, "\n" + result.answer);
+    console.log("\nmessage.content →", typeof result.answer, "\n" + result.answer);
   } else if (result.steps.at(-1)?.output !== result.answer) console.log("\n" + result.answer);
   console.log("\nМетрики", result.metrics, "\n");
 }

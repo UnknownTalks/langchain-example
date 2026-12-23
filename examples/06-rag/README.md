@@ -21,11 +21,11 @@ console.log(context);
 
 // Отправляем модели и вопрос, и найденные тексты.
 const instruction = "Ответь по памяткам со ссылкой или скажи «Нет данных».";
-const answer = await model.invoke([
-  new SystemMessage(instruction + "\nПамятки:\n" + context.join("\n")),
-  new HumanMessage(question),
-]);
-console.log(answer.text);
+const answer = await model.chat({ messages: [
+  { role: "system", content: instruction + "\nПамятки:\n" + context.join("\n") },
+  { role: "user", content: question },
+] });
+console.log(answer.choices[0].message.content);
 ```
 
 Для вопроса про автобус поиск находит памятку [transfer] с рейсами в 09:30 и 17:00. Откройте «Контекст» и найдите эти числа в запросе к модели.
@@ -65,7 +65,7 @@ console.log(answer.text);
 node examples/06-rag/index.ts
 ```
 
-В консоли найдите `[transfer]`, время 09:30 и ответ. Отследите путь от `buildStore` до `store.search` и `prompt.pipe(model).invoke`. Стоит поменять памятку и перезапустить пример, чтобы дать модели новые данные.
+В консоли найдите `[transfer]`, время 09:30 и ответ. Отследите путь от `buildStore` до `store.search` и `model.chat`. Стоит поменять памятку и перезапустить пример, чтобы дать модели новые данные.
 
 ## Запуск с траекторией и метриками
 
@@ -89,8 +89,8 @@ npm run lesson -- 6 "Во сколько отправляется автобус
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 @langchain/core@1.5.6 langchain@1.6.13 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0 pg@8.23.1
+npm install gigachat@0.0.21 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0 pg@8.23.1
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `06-rag.ts`. Если оставили это имя, выполните `node 06-rag.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `06-rag.ts`. Если оставили это имя, выполните `node 06-rag.ts`.

@@ -22,7 +22,7 @@ if (request.guests > rate.capacity) {
 } else if (total > limit) {
   console.log("Превышен лимит", total, "₽");
 } else {
-  const offer = await prepare.invoke({ total });
+  const offer = await prepare.run({ total });
   console.log(offer);
 }
 ```
@@ -51,7 +51,7 @@ if (request.guests > rate.capacity) {
 
 ### Как показать код
 
-Сначала покажите поля `stay` и тарифы `rates`. В функции `guardrails` найдите оба досрочных выхода перед `prepare.invoke`. В конце запустите тот же код с разным числом ночей.
+Сначала покажите поля `stay` и тарифы `rates`. В функции `guardrails` найдите оба досрочных выхода перед `action.run`. В конце запустите тот же код с разным числом ночей.
 
 ## Как проверить
 
@@ -90,8 +90,8 @@ Guardrails ограничивают действия агента. Здесь п
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 zod@4.6.7
+npm install gigachat@0.0.21 zod@4.6.7
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `13-guardrails.ts`. Если оставили это имя, выполните `node 13-guardrails.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `13-guardrails.ts`. Если оставили это имя, выполните `node 13-guardrails.ts`.

@@ -10,27 +10,31 @@
 const question = "Как вернуть деньги за бронь, если до заезда 4 дня?";
 const model = connectModel(); // GigaChat или локальное демо
 
-// Две инструкции лежат в программе.
-const rules = {
-  refund: "За 3 дня и более вернётся 100% оплаты, позже — 50%. Обратитесь к администратору.",
-  packing: "В дождь возьмите дождевик, гермомешок и запасные носки.",
+// Готовим каталог из двух инструкций. Тексты оставляем в программе.
+const skills = discover();
+const catalog = skills.map(({ name, description }) => ({ name, description }));
+const load = {
+  name: "load_skill", description: "Получить инструкцию по имени",
+  parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
 };
 
-// По имени навыка читаем одну инструкцию.
-const load = tool(({ name }) => rules[name], {
-  name: "load_skill",
-  description: "refund — отмена брони, packing — поход",
-  schema: z.object({ name: z.enum(["refund", "packing"]) }),
-});
+// Модель получает только каталог и выбирает имя.
+const messages: Message[] = [
+  { role: "system", content: "Вызови load_skill и примени инструкцию. " + JSON.stringify(catalog) },
+  { role: "user", content: question },
+];
+const reply = await model.chat({ messages, functions: [load] });
+const plan = reply.choices[0].message;
+const call = plan.function_call;
+if (call?.name !== load.name) return console.log(plan.content);
 
-// Агент выбирает навык и отвечает по его правилам.
-const agent = createAgent({
-  model, tools: [load],
-  systemPrompt: "Вызови load_skill и примени инструкцию.",
-});
-const messages = [new HumanMessage(question)];
-const result = await agent.invoke({ messages });
-console.log(result.messages.at(-1)?.text);
+// Возвращаем ровно одну инструкцию.
+const skill = skills.find(item => item.name === call.arguments?.name);
+if (!skill) throw new Error("Нет такого навыка");
+messages.push(plan, { role: "function", name: call.name, content: skill.body });
+
+const answer = await model.chat({ messages, functions: [load] });
+console.log(answer.choices[0].message.content);
 ```
 
 В первом запросе к модели есть только описание навыков. При выборе refund модель читает порог в три дня. Четыре дня подходят под условие полного возврата. Сравните с вопросом про дождь.
@@ -94,8 +98,8 @@ Skill — инструкция по выполнению конкретной з
 В пустой папке с Node.js 22.18+ сохраните программу как `index.ts`. Установите пакеты и запустите файл.
 
 ```sh
-npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 zod@4.6.7
+npm install gigachat@0.0.21
 node index.ts
 ```
 
-Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` в окружении или в необязательном `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `09-skills.ts`. Если оставили это имя, выполните `node 09-skills.ts`.
+Без ключа включится локальное демо. Для GigaChat задайте `CLOUDRU_API_KEY` (Cloud.ru) или `GIGACHAT_CREDENTIALS` (Сбер) в окружении или в `.env` в папке запуска. В разделе «Весь файл» скачиваемый урок называется `09-skills.ts`. Если оставили это имя, выполните `node 09-skills.ts`.
