@@ -1,5 +1,5 @@
 import type { Run, Step } from "../shared/trace.ts";
-import type { Report } from "../examples/15-evals/index.ts";
+import type { Report } from "../examples/16-evals/index.ts";
 
 const session = sessionStorage.getItem("lab") ?? crypto.randomUUID();
 sessionStorage.setItem("lab", session);
@@ -17,7 +17,7 @@ async function post(path: string, data: object, stream = false) {
   return response;
 }
 
-export const reset = () => post("reset", {});
+export const reset = (lesson: number) => post("reset", { lesson });
 export async function decide(id: string, approved: boolean): Promise<Run> {
   return (await post("decision", { id, approved })).json();
 }

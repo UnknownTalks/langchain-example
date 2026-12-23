@@ -5,7 +5,7 @@ import hljs from "highlight.js/lib/core";
 import typescript from "highlight.js/lib/languages/typescript";
 import { calculation, samples, walkthrough, type Part } from "./walkthrough.ts";
 import { shortProgram, withInputs } from "./short.ts";
-import type { Report } from "../examples/15-evals/index.ts";
+import type { Report } from "../examples/16-evals/index.ts";
 import type { Run, Step } from "../shared/trace.ts";
 import { lessons } from "../shared/catalog.ts";
 import type { Basics } from "./notes.ts";
@@ -80,12 +80,16 @@ function Code({ code, folder, parts, current, select, back }: {
   code: string; folder: string; parts: Part[]; current: number; select: (index: number) => void; back: () => void;
 }) {
   const source = code.trimEnd();
-  const [demo, showDemo] = useState(false);
-  const lines = useMemo(() => source.split("\n").map(text => ({
-    text, html: hljs.highlight(text, { language: "typescript" }).value,
-  })), [source]);
-  const start = lines.findIndex(l => l.text.startsWith("// #region Демо"));
-  const end = lines.findIndex((l, i) => i > start && l.text.startsWith("// #endregion"));
+  const [expanded, toggle] = useState<number[]>([]);
+  const lines = useMemo(() => {
+    let region = -1;
+    return source.split("\n").map((text, i) => {
+      if (text.startsWith("// #region Демо") || text.startsWith("// #region Компоненты")) region = i;
+      const line = { text, region, html: hljs.highlight(text, { language: "typescript" }).value };
+      if (text === "// #endregion") region = -1;
+      return line;
+    });
+  }, [source]);
   const highlight = parts[current]?.line;
   const heading = parts[current]?.heading;
   const pre = useRef<HTMLPreElement>(null);
@@ -129,14 +133,16 @@ function Code({ code, folder, parts, current, select, back }: {
       <button className="icon" title="Следующий шаг кода" disabled={current === parts.length - 1}
         onClick={() => select(current + 1)}><ChevronRight /></button>
     </div>
-    <pre ref={pre} tabIndex={0} aria-label="Код урока"><code>{lines.map(({ text, html }, i) => {
-      if (start >= 0 && end > start) {
-        if (i === start) return <span className="line" data-number={i + 1} key={i}>
-          <button className="fold" aria-expanded={demo} onClick={() => showDemo(!demo)}>
-            {demo ? <ChevronDown /> : <ChevronRight />}{text.slice("// #region ".length)}
+    <pre ref={pre} tabIndex={0} aria-label="Код урока"><code>{lines.map(({ text, html, region }, i) => {
+      if (region >= 0) {
+        const open = expanded.includes(region);
+        if (i === region) return <span className="line" data-number={i + 1} key={i}>
+          <button className="fold" aria-expanded={open} onClick={() =>
+            toggle(open ? expanded.filter(n => n !== region) : [...expanded, region])}>
+            {open ? <ChevronDown /> : <ChevronRight />}{text.slice("// #region ".length)}
           </button>
         </span>;
-        if (i === end || (!demo && i > start && i < end)) return null;
+        if (!open || text === "// #endregion") return null;
       }
       const style = highlight === i ? "focus-line" : heading === i ? "chapter active" :
         /^\s*\/\/ \d+\. /.test(text) ? "chapter" : "";
@@ -219,7 +225,8 @@ function Context({ run, steps }: { run?: Run; steps: Step[] }) {
   return <div className="reading">
     {budget && <>
       <h3>Отобрано {budget.used} из {budget.total} символов</h3>
-      <p>Лимит фрагментов — {budget.limit}. Инструкция и вопрос в лимит не входят.</p>
+      <p>{run.memory ? "Бюджет прошлого вопроса" : "Лимит фрагментов"} — {budget.limit} символов.
+        Инструкция и текущий вопрос в лимит не входят.</p>
       {budget.parts.map(({ text, included }) => <p key={text}>
         <b className={included ? "success" : "muted"}>{included ? "Включён" : "Пропущен"}</b> {text}
       </p>)}
@@ -231,8 +238,19 @@ function Context({ run, steps }: { run?: Run; steps: Step[] }) {
   </div>;
 }
 
-function Catalog({ run }: { run: Run }) {
+function Catalog({ run, harness }: { run: Run; harness: boolean }) {
+  const has = (name: string) => run.steps.some(s => s.name === name);
   return <div className="reading">
+    {harness && <>
+      <h3>Что сработало в этом запросе</h3>
+      <p>{run.context?.used ? "Взяли предыдущий вопрос из памяти." : "Использовали только текущий вопрос."}</p>
+      {run.sources.length > 0 && <p>Поиск в pgvector → {run.sources.map(hit => "[" + hit.id + "]").join(", ")}</p>}
+      {calculation(run) && <p>Калькулятор → {calculation(run)}</p>}
+      {run.steps.some(step => step.lane) && <p>Размещение и погода → координатор</p>}
+      {has("Правила") && <p>{run.steps.find(s => s.name === "Правила")?.output}</p>}
+      {run.approval && <p>Ждём решения гостя. Записи пока нет.</p>}
+      {has("Решение человека") && <p>{has("create_booking") ? "Гость согласился. Вызвали create_booking." : "Гость отказался. Записи нет."}</p>}
+    </>}
     {run.memory && <>
       <h3>Память этой сессии · {run.memory.length} / 6</h3>
       {run.memory.map(({ role, text }, i) => <div key={i}>
@@ -304,8 +322,8 @@ export function Inspector({ number, code, basics, run, steps, question = "", cou
   const [current, select] = useState(-1);
   const [large, expand] = useState(false);
   const lesson = lessons[number - 1];
-  const extra = number === 7 ? "Память" : number === 9 ? "Skills" : [8, 12, 14].includes(number) ? "MCP" : "";
-  const tabs = number === 15 ? ["Код", "Разбор"] : ["Код", "Разбор", "Граф", "Контекст", extra, "Траектория", "Метрики"].filter(Boolean);
+  const extra = number === 15 ? "Harness" : number === 7 ? "Память" : number === 9 ? "Skills" : [8, 12, 14].includes(number) ? "MCP" : "";
+  const tabs = number === 16 ? ["Код", "Разбор"] : ["Код", "Разбор", "Граф", "Контекст", extra, "Траектория", "Метрики"].filter(Boolean);
   const visible = run?.steps ?? steps;
   const parts = walkthrough(code, samples(number, question, count, visible, run, report));
   function content() {
@@ -315,8 +333,9 @@ export function Inspector({ number, code, basics, run, steps, question = "", cou
       // Память показывает весь диалог, а evals разбирает одну фиксированную задачу.
       const inputs: Record<string, string | number> = {};
       if (number === 2) Object.assign(inputs, { topic: question, count });
-      else if (number !== 7 && number !== 15) inputs.question = question;
-      if (number === 10 || number === 15) inputs.maxTurns = maxTurns;
+      else if (![7, 15, 16].includes(number)) inputs.question = question;
+      if ([10, 15, 16].includes(number)) inputs.maxTurns = maxTurns;
+      if (number === 15) inputs.budget = budget;
       if (number === 11) inputs.limit = budget;
       const example = { ...basics, code: withInputs(basics.code, inputs) };
       return <ShortCode basics={example} source={code} number={number} count={count} run={run} open={() => showFull(true)} />;
@@ -329,7 +348,7 @@ export function Inspector({ number, code, basics, run, steps, question = "", cou
       ? "Выполнение можно наблюдать во вкладке «Граф»." : "Запустите пример, чтобы увидеть результат."}</p>;
     if (tab === "Траектория") return <Trajectory run={run} />;
     if (tab === "Метрики") return <Metrics run={run} />;
-    return <Catalog run={run} />;
+    return <Catalog run={run} harness={number === 15} />;
   }
 
   const view = <section className="card inspect">
@@ -337,7 +356,7 @@ export function Inspector({ number, code, basics, run, steps, question = "", cou
       {tabs.map(title => <button key={title} aria-pressed={tab === title} onClick={() => setTab(title)}>
         {title}
       </button>)}
-      {number !== 15 && <button className="icon" title={large ? "Свернуть" : "На весь экран"} onClick={() => expand(!large)}>
+      {number !== 16 && <button className="icon" title={large ? "Свернуть" : "На весь экран"} onClick={() => expand(!large)}>
         {large ? <Minimize2 /> : <Expand />}
       </button>}
     </div>

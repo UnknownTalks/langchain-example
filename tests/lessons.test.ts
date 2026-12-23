@@ -5,14 +5,21 @@ import { lessons } from "../shared/catalog.ts";
 import { workshop } from "../shared/workshop.ts";
 import { connectCamp } from "../examples/08-mcp/index.ts";
 import { approvals } from "../examples/12-approval/index.ts";
-import { cases } from "../examples/15-evals/index.ts";
+import { cases } from "../examples/16-evals/index.ts";
 import { lessonNotes } from "../web/notes.ts";
 import { shortProgram, withInputs } from "../web/short.ts";
+import { standaloneLessons } from "../scripts/sync-lessons.ts";
 
 const question = (n: number, i = 0) => lessons[n - 1].questions[i];
 
-test("15 уроков, каждый со своим примером, конспектом и исходниками", async () => {
-  assert.equal(lessons.length, 15);
+test("автономные уроки 15 и 16 используют те же компоненты и тот же harness", async () => {
+  for (const [file, text] of standaloneLessons()) {
+    assert.ok(await readFile(file, "utf8") === text, file + " · выполните npm run sync");
+  }
+});
+
+test("16 уроков, каждый со своим примером, конспектом и исходниками", async () => {
+  assert.equal(lessons.length, 16);
   const { dependencies } = JSON.parse(await readFile("package.json", "utf8"));
   for (const [i, lesson] of lessons.entries()) {
     const number = String(i + 1).padStart(2, "0");

@@ -1,5 +1,5 @@
 import type { Run, Step } from "../shared/trace.ts";
-import type { Report } from "../examples/15-evals/index.ts";
+import type { Report } from "../examples/16-evals/index.ts";
 
 export type Part = {
   title: string;
@@ -95,7 +95,11 @@ export function samples(number: number, question: string, count: number, steps: 
       undefined, question, tool("check_availability")?.output, tool("get_weather")?.output,
       calls.find(s => s.lane === "Координатор")?.input, answer,
     ];
-    case 15: {
+    case 15: return [
+      question, event("Память"), steps.filter(s => s.kind === "tool").map(s => s.name).join(" → "),
+      event("Правила"), event("Запрос подтверждения"), event("Решение человека"), answer,
+    ];
+    case 16: {
       const row = report?.rows.find(r => r.example.source === "cabin");
       return [
         row?.example.tools.join(" → "), row?.run.steps.map(s => s.name).join(" → "),

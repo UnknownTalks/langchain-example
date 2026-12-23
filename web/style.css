@@ -228,6 +228,7 @@ tr { border-bottom: 1px solid var(--line) }
 td, th { padding: 15px 9px }
 td:first-child, th:first-child { text-align: left; min-width: 180px }
 td button { text-align: left; color: var(--blue) }
+td small { display: block; margin: 4px 0; color: var(--muted); line-height: 1.45 }
 td button:disabled { color: inherit }
 th, td[colspan] { font-weight: 500; color: var(--muted); font-size: 13px }
 .error, .response .error { color: #bc422f }

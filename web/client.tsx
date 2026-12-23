@@ -6,7 +6,7 @@ import { lessons } from "../shared/catalog.ts";
 import { decide, execute, reset } from "./api.ts";
 import type { Run, Step } from "../shared/trace.ts";
 import type { Source } from "../shared/lesson.ts";
-import type { Report, Example } from "../examples/15-evals/index.ts";
+import type { Report, Example } from "../examples/16-evals/index.ts";
 import { landscape } from "./landscape.ts";
 import { CopyText, Inspector, Modal } from "./inspector.tsx";
 import { Evals } from "./evals.tsx";
@@ -42,7 +42,9 @@ function Workspace({ course, number, open }: {
   const [steps, setSteps] = useState<Step[]>([]);
   const [budget, setBudget] = useState(150);
   const evals = number === lessons.length;
-  const sessionLesson = number === 7;
+  const harness = number === 15;
+  const sessionLesson = number === 7 || harness;
+  const [previous, remember] = useState("");
   const [followup, suggest] = useState(false);
   const [introduced, setIntroduced] = useState(false);
 
@@ -67,7 +69,8 @@ function Workspace({ course, number, open }: {
           else {
             setRun(event.result);
             if (sessionLesson && !event.result.error) {
-              suggest(question !== questions[1]);
+              suggest(harness ? [questions[0], questions[2]].includes(question) : question !== questions[1]);
+              remember(question);
               setIntroduced(!!event.result.memory?.some(m => m.role === "human" && m.text === questions[0]));
             }
           }
@@ -105,7 +108,8 @@ function Workspace({ course, number, open }: {
   async function clearHistory() {
     setBusy(true);
     try {
-      await reset();
+      await reset(number);
+      remember("");
       setIntroduced(false);
       change(questions[0]);
     } catch { showError("Не удалось очистить историю."); }
@@ -123,10 +127,14 @@ function Workspace({ course, number, open }: {
     const sample = examples.find(item => item.question === question.trim());
     if (!sample) return;
     if (number === 2) return sample.answer.split("\n").slice(0, count).join("\n");
-    if (sessionLesson && sample.question === questions[1] && !introduced) {
+    if (number === 7 && sample.question === questions[1] && !introduced) {
       return "Подскажите, как вас зовут и что вы выбрали?";
     }
-    if (number === 10 && maxTurns === 2 && sample.answer.includes("[")) {
+    if (harness && sample.question === questions[1]) {
+      if (!previous || previous.length > budget) return "Уточните вариант, число ночей и гостей.";
+      if (![questions[0], questions[2]].includes(previous)) return;
+    }
+    if ((number === 10 || harness) && maxTurns === 2 && sample.answer.includes("[")) {
       return "Исчерпан лимит обращений к модели. Агент успел найти тариф, но не успел посчитать сумму.";
     }
     if (number === 11) {
@@ -159,17 +167,19 @@ function Workspace({ course, number, open }: {
             onClick={() => { if (n !== count) { change(question); setCount(n); } }}>{n}</button>)}</div>
         </div>}
         {sessionLesson && <div className="controls">
-          {followup && <button disabled={busy} onClick={() => change(questions[1])}>Второй вопрос <ArrowRight /></button>}
+          {followup && <button disabled={busy} onClick={() => change(questions[1])}>
+            {harness ? "Забронировать вариант" : "Второй вопрос"} <ArrowRight />
+          </button>}
           <button disabled={busy} onClick={clearHistory}>Очистить память</button>
         </div>}
-        {number === 10 && <label className="limit controls">Лимит вызовов модели
+        {(number === 10 || (harness && question === questions[0])) && <label className="limit controls">Лимит вызовов модели
           <select disabled={busy} value={maxTurns} onChange={event => {
             change(question);
             setLimit(Number(event.target.value));
           }}>{[2, 3, 4].map(n => <option key={n}>{n}</option>)}</select>
         </label>}
-        {number === 11 && <label className="controls budget">
-          <span>Бюджет контекста <b>{budget} симв.</b></span>
+        {(number === 11 || (harness && question.includes("этот вариант"))) && <label className="controls budget">
+          <span>{harness ? "Бюджет памяти" : "Бюджет контекста"} <b>{budget} симв.</b></span>
           <input type="range" min="0" max="350" step="10" value={budget} disabled={busy}
             onChange={event => { change(question); setBudget(Number(event.target.value)); }} />
         </label>}

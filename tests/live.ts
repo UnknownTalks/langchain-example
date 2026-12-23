@@ -52,9 +52,17 @@ try {
   await example(13, /мест/, [], 1);
   await example(13, /9600/, ["prepare_offer"], 2);
   await example(14, /(?=.*9600)(?=.*дожд)/is, ["check_availability", "get_weather"]);
+  await example(15, /9600/, ["search_guide", "calculate_cost"]);
+  const proposal = await example(15, /9600/, ["check_availability"], 1);
+  if (proposal.approval) {
+    const result = await app.resolve("cli", proposal.approval, true);
+    check(15, result, result.steps.at(-1)?.name === "create_booking" && result.answer.includes("9600"));
+  } else process.exitCode = 1;
+  await example(15, /дожд|16/i, ["get_weather"], 6);
+  await example(15, /недостаточно|не хватает|мест|вместим|нельзя|невозмож|недоступ/i, ["check_availability"], 7);
 
   const report = await app.evaluate();
-  console.log(15, report.summary);
+  console.log(16, report.summary);
   if (report.summary.passed !== report.summary.total) process.exitCode = 1;
   await mkdir("reports", { recursive: true });
   const path = `reports/gigachat-${Date.now()}.json`;

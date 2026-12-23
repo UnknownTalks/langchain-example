@@ -8,7 +8,7 @@ import { z } from "zod";
 import { lessons } from "../shared/catalog.ts";
 import { workshop } from "../shared/workshop.ts";
 import { documents } from "../examples/06-rag/index.ts";
-import { cases } from "../examples/15-evals/index.ts";
+import { cases } from "../examples/16-evals/index.ts";
 
 // Собираем только браузерный код. Ключи и SDK остаются в процессе Node.
 const app = workshop();
@@ -77,7 +77,7 @@ const server = createServer(async (req, res) => {
     }
     const payload = JSON.parse(body);
     if (path === "/api/reset") {
-      app.reset(z.uuid().parse(payload.session));
+      app.reset(z.uuid().parse(payload.session), z.union([z.literal(7), z.literal(15)]).optional().parse(payload.lesson));
       return json({ ok: true });
     }
     if (path === "/api/decision") {
@@ -90,7 +90,7 @@ const server = createServer(async (req, res) => {
     const { lesson, question, maxTurns, session, budget, count } = request.parse(payload);
     const evals = lesson === lessons.length;
     if (!evals && !question) return json({ error: "Введите вопрос" }, 400);
-    if ((lesson === 7 || lesson === 12) && !session) return json({ error: "Нужна сессия" }, 400);
+    if ([7, 12, 15].includes(lesson) && !session) return json({ error: "Нужна сессия" }, 400);
 
     const stream = req.headers.accept === "application/x-ndjson";
     if (stream) res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8" });

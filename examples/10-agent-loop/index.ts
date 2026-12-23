@@ -3,7 +3,7 @@
 
 // Запуск скачанного урока в пустой папке с Node.js 22.18+
 // npm install @langchain/openai@1.9.0 langchain@1.6.13 @langchain/core@1.5.6 zod@4.6.7 @electric-sql/pglite@0.6.4 @electric-sql/pglite-pgvector@0.2.0
-// node 10-harness.ts
+// node 10-agent-loop.ts
 
 import { existsSync } from "node:fs";
 import { ChatOpenAI } from "@langchain/openai";
@@ -100,7 +100,7 @@ function campTools(search: Search): StructuredToolInterface[] {
 }
 
 // #region Подробный пример
-export async function harness(
+export async function agentLoop(
   model: BaseChatModel, question: string, search: Search, maxTurns = 4, config?: RunnableConfig,
 ) {
   const tools = campTools(search);
@@ -221,7 +221,7 @@ if (import.meta.main) {
 
     // 6. Запускаем цикл с лимитом
     // На вопрос про домик нужны поиск, расчёт и ответ. Сравните с вопросом, в котором цена уже указана.
-    const answer = await harness(model, question, store.search, 4);
+    const answer = await agentLoop(model, question, store.search, 4);
     console.log("Итог", answer);
   } finally {
     await store.close();

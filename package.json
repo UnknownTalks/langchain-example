@@ -2,7 +2,7 @@
   "name": "langchain-example",
   "version": "1.0.0",
   "private": true,
-  "description": "15 уроков LangChain на TypeScript с GigaChat, MCP и pgvector",
+  "description": "16 уроков LangChain на TypeScript с GigaChat, MCP и pgvector",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -11,7 +11,8 @@
     "setup": "npm ci && npm start",
     "start": "node --import tsx web/server.ts",
     "lesson": "node --import tsx cli.ts",
-    "eval": "npm run lesson -- 15",
+    "eval": "npm run lesson -- 16",
+    "sync": "node scripts/sync-lessons.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "check": "npm run typecheck && npm test",

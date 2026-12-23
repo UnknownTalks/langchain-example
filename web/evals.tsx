@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowDownToLine, Check, Code2, LoaderCircle, Play, X } from "lucide-react";
-import type { Report, Example } from "../examples/15-evals/index.ts";
+import type { Report, Example } from "../examples/16-evals/index.ts";
 import { Inspector, jsonHref, Modal, Trajectory } from "./inspector.tsx";
 import type { Basics } from "./notes.ts";
 
@@ -26,7 +26,7 @@ export function Evals({ code, basics, examples, cases, report, busy, launch, max
       <button onClick={() => show("Разбор")}>Разбор</button>
       <button onClick={() => show("Код")}><Code2 />Код</button>
       {!busy && report && <a href={jsonHref(report)} download="eval.json"><ArrowDownToLine />JSON</a>}
-      <label className="limit">Вызовов модели на задачу
+      <label className="limit">Лимит вызовов в Agent Loop
         <select disabled={busy} value={maxTurns} onChange={event => changeLimit(Number(event.target.value))}>
           {[2, 3, 4].map(n => <option key={n}>{n}</option>)}
         </select>
@@ -48,7 +48,11 @@ export function Evals({ code, basics, examples, cases, report, busy, launch, max
       <tbody>{cases.map((item, i) => {
         const result = report?.rows[i];
         return <tr key={i}>
-          <td><button disabled={!result} onClick={() => select(i)}>{item.question}</button></td>
+          <td>
+            {item.before && <small>{item.before}</small>}
+            <button disabled={!result} onClick={() => select(i)}>{item.question}</button>
+            {item.approve !== undefined && <small>Гость {item.approve ? "подтверждает" : "отклоняет"} бронь</small>}
+          </td>
           <td>{item.expected}</td>
           {preview ? <td className="example-cell">{examples.find(e => e.question === item.question)?.answer}</td> :
             result ? <><td><Mark ok={result.answer} /></td><td><Mark ok={result.trajectory} /></td>
@@ -58,16 +62,19 @@ export function Evals({ code, basics, examples, cases, report, busy, launch, max
       })}</tbody>
     </table></div>
     <p>{report ? "Выберите вопрос для разбора траектории. Прочерк означает, что источник не проверялся." :
-      "Каждая задача запускает harness с новой историей. С ключом GigaChat запросы расходуют токены."}</p>
+      "Проверяем агента урока 15. У каждой задачи своя история. С ключом GigaChat запросы расходуют токены."}</p>
     {panel && <Modal title="Как проверяем агента" close={() => show(undefined)} large>
-      <Inspector number={15} code={code} basics={basics} maxTurns={maxTurns} steps={[]} initialTab={panel} report={report} />
+      <Inspector number={16} code={code} basics={basics} maxTurns={maxTurns} steps={[]} initialTab={panel} report={report} />
     </Modal>}
     {row && <Modal title="Результат проверки" close={() => select(undefined)}>
       <article>
+        {row.example.before && <p>Сначала гость спрашивает «{row.example.before}»</p>}
         <h3>{row.example.question}</h3>
         <p>{row.run.answer || row.run.error}</p>
         <p>Ожидали «{row.example.expected}» {row.example.source && <>из [{row.example.source}]</>}</p>
-        <p>Ожидаемый путь <code>{row.example.tools.join(" → ")}</code></p>
+        <p>Ожидаемый путь <code>{row.example.tools.join(" → ") || "без инструментов"}</code></p>
+        {row.example.approve !== undefined && <p>Ожидаем {row.example.approve ?
+          "подтверждение перед записью" : "отказ гостя без записи"}.</p>}
         <h3>Фактическая траектория · {row.run.metrics.ms} мс</h3>
         <p>Вызовов модели — {row.run.metrics.models}, инструментов — {row.run.metrics.tools}.
           Токены чата — {row.run.metrics.tokens ?? "нет данных"}.</p>

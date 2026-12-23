@@ -18,7 +18,7 @@ if (![2, 3, 4].includes(count)) {
   process.exit(1);
 }
 const maxTurns = Number(words[0] ?? 4);
-if (number === 15 && ![2, 3, 4].includes(maxTurns)) {
+if (number === 16 && ![2, 3, 4].includes(maxTurns)) {
   console.error("Лимит обращений к модели должен быть 2, 3 или 4.");
   process.exit(1);
 }
@@ -26,7 +26,7 @@ if (number === 15 && ![2, 3, 4].includes(maxTurns)) {
 const app = workshop();
 console.log(`\n${lesson.title} · ${app.info.name} · ${app.info.db} + pgvector\n`);
 try {
-  if (number === 15) {
+  if (number === 16) {
     const report = await app.evaluate(maxTurns);
     console.table(report.rows.map(({ run, answer, trajectory, hit, pass }) => ({
       вопрос: run.question, ответ: answer, траектория: trajectory, "hit@2": hit ?? "—",
@@ -41,10 +41,11 @@ try {
   } else {
     const question = words.filter(w => !["--approve", "--reject"].includes(w)).join(" ").trim();
     console.log("Запускаем", `examples/${lesson.folder}/index.ts`);
-    const result = await app.run(number, question || lesson.questions[0], { count });
+    let result = await app.run(number, question || lesson.questions[0], { count });
     print(result);
-    if (number === 7 && !question && !result.error) {
-      print(await app.run(number, lesson.questions[1]));
+    if ((number === 7 || number === 15) && !question && !result.error) {
+      result = await app.run(number, lesson.questions[1]);
+      print(result);
     }
     if (result.approval) {
       let approve = words.includes("--approve");
